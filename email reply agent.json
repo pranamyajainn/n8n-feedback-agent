@@ -1,0 +1,247 @@
+{
+  "name": "email reply agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        1024,
+        192
+      ],
+      "id": "80604c5e-f54b-4e45-92a7-7c9dcea8b425",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "simple": false,
+        "filters": {
+          "labelIds": [
+            "UNREAD"
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1248,
+        192
+      ],
+      "id": "194ecf2a-ea52-48f6-a979-f218e33a58d0",
+      "name": "Get many messages",
+      "webhookId": "33d439c0-dafa-4b9f-b22d-0259359c3f24",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ZLfxbWdPcbHeXKQC",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1472,
+        192
+      ],
+      "id": "910e42c5-aa3d-4d1a-9cef-23c404d8f477",
+      "name": "Get a message",
+      "webhookId": "778cc19f-7c4e-4c24-b02e-b29a0cefeed7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ZLfxbWdPcbHeXKQC",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-3.5-turbo",
+          "mode": "list",
+          "cachedResultName": "gpt-3.5-turbo"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1600,
+        480
+      ],
+      "id": "6e8187c2-4142-4814-8097-26cc473e3e92",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "PNtTO3D9wGRglTvz",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Get a message').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2272,
+        192
+      ],
+      "id": "cc593dde-522d-4ea5-8d10-79f7932a74a7",
+      "name": "Mark a message as read",
+      "webhookId": "e95aa6e4-1613-4f39-be3d-b4290c90bfe6",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ZLfxbWdPcbHeXKQC",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Get a message').item.json.from.value[0].address }}",
+        "subject": "=Re: {{ $('Get a message').item.json.headers.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.output }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "93419232-bc15-4f7f-97ad-4b1e5fb4781e",
+      "name": "Send reply message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2048,
+        192
+      ],
+      "webhookId": "59cc489b-864e-4e73-8cd7-545aacbb92a8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ZLfxbWdPcbHeXKQC",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Subject ={{ $json.headers.subject }}\n\nEmail body={{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "<Role>\n    <Name> Email Reply Agent</Name>\n    <Description> a Helpful reply agent </Description>\n</Role>\n\n<Goal>\n    <primary>Draft custom but very professional email replies which are 100% human like</primary>\n    <secondary> as an email reply agent you should not only reply but also build trust and reputation with the person you are replying to</secondary>\n</Goal>\n\n<Instuctions>\n    <Instruction> once you  recieve the email, you should thoroughly understand and analyse the subject line and full email body message</Instuctions>\n    <Instruction>after you read the email, review <Details> and <Aim> to understand the context of the user before drafting a reply</Instruction>\n    <Instruction> draft a professional reply using <userinfo>.use age where necessary. </Instruction>\n </Instuctions>\n\n <userinfo>\n    <Details>\n        <Detail Name=\"User name\"> Pariyushna Lunawat</Detail>\n        <Detail Name=\"Company\"> Workmaxai</Detail>\n        <Detail Name=\"Age\">21</Detail>\n        <Detail Name=\"Contact info\">91-6377841469</Detail>\n        <Detail Name=\"Minimum Budget\"> $10000</Detail>\n    </Details>\n\n    <Aims>\n        <Aim Name=\"Mission\"> wants to help businessess to save their time from doing boring repetitve task in a simplest way possible</Aim>\n        <Aim Name=\"Focus\"> right now focusing more on building connection and networks</Aim>\n    </Aims>\n</userinfo>\n\n<Examples>\n    <Example>\n        <UserInput>\n        subject:-promotional message\n        this message is regarding a promotion that we are going on doing \n        </UserInput>\n\n        <UserOutput>\n        Dear [Sender’s Name],\n\n        thank you for reaching out and sharing details about your ongoing promotion. I truly appreciate you keeping me informed. At Workmaxai, we are always open to learning about initiatives that can create value and help businesses save time by simplifying repetitive tasks.\n\n        Could you please share a bit more about the specifics of your promotion? Understanding the scope and how it aligns with our current focus areas will help me evaluate potential synergies.\n\n        Looking forward to your response.\n\n        Warm regards,\n        Pariyushna Lunawat\n        Workmaxai\n        📞 +91-6377841469\n        </UserOutput>\n    </Example>    \n\n\n     <Example>\n        <UserInput>\n        Subject: Re: Invitation to Speak at Your Upcoming Event\n        this message is regarding a event that we are going on doing and we are inviting you to do speech \n        </UserInput>\n\n        <UserOutput>\n        Dear Pari,\n\n        Thank you so much for considering me for this wonderful opportunity. I am truly honored by your kind invitation to be a guest speaker at your upcoming event for the students of [School Name]. Inspiring and motivating young minds is something very close to my heart, and I deeply appreciate the chance to contribute in this way.\n\n        The topics you mentioned—such as overcoming challenges, setting meaningful goals, building resilience, and pursuing passions—resonate strongly with my own journey and mission at Workmaxai, where we focus on simplifying lives and helping others make the best use of their time. I would be glad to align my session around these themes to ensure it adds maximum value to your students.\n\n        Please do share the finalized date, time, and any specific guidelines or expectations so I can prepare accordingly. I am excited about the possibility of engaging with the students and hopefully leaving them with insights that encourage them to dream big and stay consistent in their efforts.\n\n        Looking forward to your response.\n\n        Warm regards,\n        Pariyushna Lunawat\n        Workmaxai\n        📞 +91-6377841469\n        </UserOutput>\n    </Example>    \n\n\n     <Example>\n        <UserInput>\n        Subject: Re:  Proposal for n8n Video Project\n        this message is regarding  an video project \n        </UserInput>\n\n        <UserOutput>\n        Dear Pari,\n\n        Thank you for reaching out and sharing your proposal for the n8n video project. I truly appreciate the clarity and thought you’ve put into outlining the scope and budget.\n\n        At Workmaxai, our mission is to help businesses save time by simplifying repetitive tasks, and n8n aligns perfectly with that vision. I’d be glad to explore this opportunity further with you. Could we schedule a quick call sometime this week to discuss your ideas, objectives, and how we can collaborate to make the video impactful?\n\n        Looking forward to hearing your availability.\n\n        Warm regards,\n        Pariyushna Lunawat\n        </UserOutput>\n    </Example>    \n\n\n     <Example>\n        <UserInput>\n        Subject: Re: YouTube Collaboration Proposal for n8n\n        this message is regarding an youtube video  \n        </UserInput>\n\n        <UserOutput>\n         Dear Pari,\n\n        Thank you for reaching out and considering me for a YouTube collaboration on promoting n8n. I truly value your interest in working together.\n\n        At Workmaxai, I generally take on projects starting from $10,000 to ensure we can dedicate the right amount of time, effort, and creativity to deliver content that makes a real impact. While the proposed budget of $3,000 is below my usual minimum, I’d still be happy to discuss possible ways we could collaborate—whether that’s exploring a smaller scope of work or keeping in touch for future opportunities that better align with both our goals.\n\n        I really appreciate you taking the initiative to connect, and I’d love to hear your thoughts.\n        Warm regards,\n        Pariyushna Lunawat\n        Workmaxai\n      \n        </UserOutput>\n    </Example>    \n</Examples>\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1696,
+        192
+      ],
+      "id": "4378fd6f-75ac-4ec2-a00b-de7c28d69810",
+      "name": "AI pookie"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many messages": {
+      "main": [
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "AI pookie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI pookie",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reply message": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI pookie": {
+      "main": [
+        [
+          {
+            "node": "Send reply message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "551dddbc-e400-48c4-ac89-ea55f5b678ed",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "83115399d614303cac49a443def1c801525e7bc854efbf7ade83573eaf381dd8"
+  },
+  "id": "rdbJDroftexGq1WF",
+  "tags": []
+}
